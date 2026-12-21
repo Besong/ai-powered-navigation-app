@@ -3,6 +3,8 @@ import express from "express";
 import tripRoutes from "./api/routes/trip.routes.js";
 import waypointRoutes from "./api/routes/waypoint.routes.js";
 import routeRoutes from "./api/routes/route.routes.js";
+import placeRoutes from "./api/routes/place.routes.js";
+import nearbyPlaceRoutes from "./api/routes/nearby-place.routes.js";
 
 import { errorMiddleware } from "./middleware/error.middleware.js";
 
@@ -23,6 +25,8 @@ app.get("/health", (req, res) => {
 app.use("/api/trips", tripRoutes);
 app.use("/api/waypoints", waypointRoutes);
 app.use("/api/routes", routeRoutes);
+app.use("/api/places", placeRoutes);
+app.use("/api/places", nearbyPlaceRoutes);
 
 // Error handling must come after the routes
 app.use(errorMiddleware);
