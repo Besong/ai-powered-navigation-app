@@ -1,0 +1,276 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ------------------------------------
+// ENUMS
+// ------------------------------------
+
+enum TripStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum WaypointType {
+  START
+  STOP
+  DESTINATION
+}
+
+enum AgentExecutionStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ToolExecutionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  TIMEOUT
+  REJECTED
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  ERROR
+  CRITICAL
+}
+
+// ------------------------------------
+// USER
+// ------------------------------------
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  trips             Trip[]
+  savedPlaces       SavedPlace[]
+  preference        UserPreference?
+  locationHistory   LocationHistory[]
+  agentExecutions   AgentExecution[]
+  securityAuditLogs SecurityAuditLog[]
+}
+
+// ------------------------------------
+// TRIP
+// ------------------------------------
+
+model Trip {
+  id          String     @id @default(uuid())
+  destination String
+  status      TripStatus @default(PLANNED)
+
+  arrivalDeadline DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  waypoints         Waypoint[]
+  routes            Route[]
+  locationHistory   LocationHistory[]
+  agentExecutions   AgentExecution[]
+  securityAuditLogs SecurityAuditLog[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+// ------------------------------------
+// WAYPOINT
+// ------------------------------------
+
+model Waypoint {
+  id      String       @id @default(uuid())
+  type    WaypointType
+  name    String
+  address String?
+  placeId String?
+
+  latitude  Float
+  longitude Float
+
+  sequence Int
+  notes    String?
+
+  createdAt DateTime @default(now())
+
+  tripId String
+  trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, sequence])
+  @@index([tripId])
+}
+
+// ------------------------------------
+// ROUTE
+// ------------------------------------
+
+model Route {
+  id                     String  @id @default(uuid())
+  encodedPolyline        String?
+  distanceMeters         Int
+  durationSeconds        Int
+  trafficDurationSeconds Int?
+  provider               String
+  isSelected             Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  tripId String
+  trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, isSelected])
+}
+
+// ------------------------------------
+// SAVED PLACE
+// ------------------------------------
+
+model SavedPlace {
+  id      String  @id @default(uuid())
+  name    String
+  address String?
+  placeId String?
+
+  latitude  Float
+  longitude Float
+
+  category  String?
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ------------------------------------
+// USER PREFERENCES
+// ------------------------------------
+
+model UserPreference {
+  id                       String  @id @default(uuid())
+  preferredTransport       String  @default("DRIVING")
+  avoidTolls               Boolean @default(false)
+  avoidHighways            Boolean @default(false)
+  accessibilityRequired    Boolean @default(false)
+  maxWalkingDistanceMeters Int?
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  updatedAt DateTime @updatedAt
+}
+
+// ------------------------------------
+// LOCATION HISTORY
+// ------------------------------------
+
+model LocationHistory {
+  id         String   @id @default(uuid())
+  latitude   Float
+  longitude  Float
+  recordedAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tripId String?
+  trip   Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([userId, recordedAt])
+  @@index([tripId, recordedAt])
+}
+
+// ------------------------------------
+// AGENT EXECUTION
+// ------------------------------------
+
+model AgentExecution {
+  id     String               @id @default(uuid())
+  model  String
+  status AgentExecutionStatus @default(RUNNING)
+
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  errorCode   String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tripId String?
+  trip   Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  toolExecutions ToolExecution[]
+
+  @@index([userId, startedAt])
+  @@index([tripId])
+}
+
+// ------------------------------------
+// TOOL EXECUTION
+// ------------------------------------
+
+model ToolExecution {
+  id       String              @id @default(uuid())
+  toolName String
+  status   ToolExecutionStatus @default(PENDING)
+
+  attempt          Int     @default(1)
+  durationMs       Int?
+  argumentsSummary String?
+  resultSummary    String?
+  errorCode        String?
+
+  createdAt DateTime @default(now())
+
+  agentExecutionId String
+  agentExecution   AgentExecution @relation(fields: [agentExecutionId], references: [id], onDelete: Cascade)
+
+  @@index([agentExecutionId, createdAt])
+}
+
+// ------------------------------------
+// SECURITY AUDIT LOG
+// ------------------------------------
+
+model SecurityAuditLog {
+  id        String        @id @default(uuid())
+  eventType String
+  severity  AuditSeverity @default(INFO)
+  details   Json?
+
+  createdAt DateTime @default(now())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  tripId String?
+  trip   Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
+  @@index([severity, createdAt])
+}
