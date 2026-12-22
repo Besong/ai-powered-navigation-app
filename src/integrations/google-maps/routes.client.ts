@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { GoogleMapsError } from "./geocoding.client.js";
+import {
+  ensurePlanningActive,
+} from "../../utils/planning-timeout.js";
 
 const routeResponseSchema = z.object({
   routes: z.array(
@@ -78,8 +81,12 @@ function parseDuration(value: string): number {
 }
 
 export async function computeGoogleRoutes(
-  input: RoutesClientInput
+  input: RoutesClientInput,
+  signal?: AbortSignal
 ): Promise<ComputedRoute[]> {
+
+  ensurePlanningActive(signal);
+
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
 
   if (!apiKey) {
@@ -142,7 +149,9 @@ export async function computeGoogleRoutes(
       body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(10000),
     });
+    ensurePlanningActive(signal);
   } catch {
+    ensurePlanningActive(signal);
     throw new GoogleMapsError(
       "Unable to reach Google Routes.",
       "PROVIDER_UNAVAILABLE",

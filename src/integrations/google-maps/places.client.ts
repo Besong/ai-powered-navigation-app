@@ -42,7 +42,8 @@ interface NearbySearchInput {
 }
 
 export async function searchNearbyPlaces(
-  input: NearbySearchInput
+  input: NearbySearchInput,
+  signal?: AbortSignal
 ): Promise<NearbyPlace[]> {
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
 
@@ -91,8 +92,13 @@ export async function searchNearbyPlaces(
           },
         },
       }),
-      signal: AbortSignal.timeout(8000),
-    });
+      signal: signal
+      ? AbortSignal.any([
+          signal,
+          AbortSignal.timeout(10000),
+        ])
+      : AbortSignal.timeout(10000),
+        });
   } catch {
     throw new GoogleMapsError(
       "Unable to reach Google Places.",

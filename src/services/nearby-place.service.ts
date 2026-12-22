@@ -28,7 +28,8 @@ export interface NearbyPlaceResult {
 }
 
 export async function findNearbyPlaces(
-  input: NearbyPlaceRequest
+  input: NearbyPlaceRequest,
+  signal?: AbortSignal
 ): Promise<NearbyPlaceResult> {
   const includedTypes = GOOGLE_PLACE_TYPES[input.category];
 

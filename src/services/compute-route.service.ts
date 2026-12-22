@@ -15,7 +15,8 @@ export interface ComputeRouteResult {
 }
 
 export async function computeRoute(
-  input: ComputeRouteRequest
+  input: ComputeRouteRequest,
+  signal?: AbortSignal
 ): Promise<ComputeRouteResult> {
   const routingPreference =
     input.routingPreference ??

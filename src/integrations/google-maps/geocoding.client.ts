@@ -57,7 +57,8 @@ export class GoogleMapsError extends Error {
 }
 
 export async function geocodeAddress(
-  address: string
+  address: string,
+  signal?: AbortSignal
 ): Promise<GeocodingCandidate[]> {
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
 
@@ -80,8 +81,13 @@ export async function geocodeAddress(
 
   try {
     response = await fetch(url, {
-      signal: AbortSignal.timeout(8000),
-    });
+    signal: signal
+    ? AbortSignal.any([
+        signal,
+        AbortSignal.timeout(10000),
+      ])
+    : AbortSignal.timeout(10000),
+      });
   } catch {
     throw new GoogleMapsError(
       "Unable to reach the Google Geocoding service.",

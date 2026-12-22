@@ -6,6 +6,7 @@ import routeRoutes from "./api/routes/route.routes.js";
 import placeRoutes from "./api/routes/place.routes.js";
 import nearbyPlaceRoutes from "./api/routes/nearby-place.routes.js";
 import computeRouteRoutes from "./api/routes/compute-route.routes.js";
+import navigationRoutes from "./api/routes/navigation.routes.js";
 
 import { errorMiddleware } from "./middleware/error.middleware.js";
 
@@ -29,6 +30,7 @@ app.use("/api/routes", routeRoutes);
 app.use("/api/places", placeRoutes);
 app.use("/api/places", nearbyPlaceRoutes);
 app.use("/api/routes", computeRouteRoutes);
+app.use("/api/navigation", navigationRoutes);
 
 // Error handling must come after the routes
 app.use(errorMiddleware);
