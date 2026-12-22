@@ -18,9 +18,18 @@ import {
   cancelNavigationSession,
 } from "../../controllers/navigation-session.controller.js";
 
+import {
+  processNavigationLocation,
+} from "../../controllers/navigation-location.controller.js";
+
 import { requireAuth } from "../../middleware/auth.middleware.js";
 import { validateBody } from "../../middleware/validation.middleware.js";
+import {
+  navigationLocationRateLimiter,
+} from "../../middleware/rate-limit.middleware.js";
+
 import { planTripRequestSchema } from "../../agent/trip-plan.schemas.js";
+
 import {
   aiPlanningRateLimiter,
   tripConfirmationRateLimiter
@@ -28,7 +37,16 @@ import {
 
 const router = Router();
 
+
 router.use(requireAuth);
+
+router.post(
+  "/sessions/:sessionId/location",
+  navigationLocationRateLimiter,
+  processNavigationLocation
+);
+
+
 
 router.post(
   "/plan",

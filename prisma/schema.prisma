@@ -218,6 +218,10 @@ model LocationHistory {
   tripId String?
   trip   Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
 
+  accuracyMeters    Float?
+  distanceFromRoute Float?
+  isOffRoute        Boolean?
+
   @@index([userId, recordedAt])
   @@index([tripId, recordedAt])
 }
@@ -238,6 +242,10 @@ model NavigationSession {
 
   remainingDistanceMeters  Int?
   remainingDurationSeconds Int?
+
+  currentAccuracyMeters   Float?
+  distanceFromRouteMeters Float?
+  routeProgressMeters     Float  @default(0)
 
   offRouteCount       Int       @default(0)
   recalculationCount  Int       @default(0)
