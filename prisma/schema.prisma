@@ -31,6 +31,13 @@ enum TravelMode {
   TWO_WHEELER
 }
 
+enum NavigationSessionStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
 enum WaypointType {
   START
   STOP
@@ -101,6 +108,7 @@ model Trip {
   locationHistory   LocationHistory[]
   agentExecutions   AgentExecution[]
   securityAuditLogs SecurityAuditLog[]
+  navigationSession NavigationSession?
 
   @@index([userId, createdAt])
   @@index([status])
@@ -212,6 +220,41 @@ model LocationHistory {
 
   @@index([userId, recordedAt])
   @@index([tripId, recordedAt])
+}
+
+// ------------------------------------
+// NAVIGATION SESSION
+// ------------------------------------
+
+model NavigationSession {
+  id     String                  @id @default(uuid())
+  status NavigationSessionStatus @default(ACTIVE)
+
+  currentWaypointSequence Int @default(1)
+
+  currentLatitude  Float?
+  currentLongitude Float?
+  lastLocationAt   DateTime?
+
+  remainingDistanceMeters  Int?
+  remainingDurationSeconds Int?
+
+  offRouteCount       Int       @default(0)
+  recalculationCount  Int       @default(0)
+  lastRecalculationAt DateTime?
+
+  startedAt   DateTime  @default(now())
+  pausedAt    DateTime?
+  completedAt DateTime?
+  cancelledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tripId String @unique
+  trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 // ------------------------------------
