@@ -8,6 +8,13 @@ export const userRepository = {
     });
   },
 
+  findOrCreate: (email: string) => {
+  return prisma.user.upsert({
+    where: { email },
+    update: {},
+    create: { email }
+  });
+},
   // Find a user by ID
   findById: (id: string) => {
     return prisma.user.findUnique({

@@ -7,11 +7,17 @@ import { WaypointType } from "../../generated/prisma/client.js";
 
 async function main() {
   // Create a test user
-  const user = await userRepository.create(
+  const user = await userRepository.findOrCreate(
     "test@example.com"
   );
 
-  console.log("User created:", user.id);
+  // Create another test user
+  const user1 = await userRepository.findOrCreate(
+    "testuser1@example.com"
+  );
+  
+  console.log("User A UUID:", user.id);
+  console.log("User B UUID:", user1.id);
 
   // Create a trip
   const trip = await tripRepository.create(

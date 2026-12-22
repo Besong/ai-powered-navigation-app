@@ -7,10 +7,14 @@ import placeRoutes from "./api/routes/place.routes.js";
 import nearbyPlaceRoutes from "./api/routes/nearby-place.routes.js";
 import computeRouteRoutes from "./api/routes/compute-route.routes.js";
 import navigationRoutes from "./api/routes/navigation.routes.js";
-
+import {
+  generalApiRateLimiter
+} from "./middleware/rate-limit.middleware.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
 
 const app = express();
+
+app.use("/api", generalApiRateLimiter);
 
 // Parse JSON request bodies
 app.use(express.json());
