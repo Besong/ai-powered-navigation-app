@@ -33,6 +33,9 @@ import type {
   NavigationLocationRequest,
 } from "../validation/navigation-location.schemas.js";
 
+import {
+  recalculateNavigationRoute,
+} from "./route-recalculation.service.js";
 export async function updateNavigationLocation(
   userId: string,
   sessionId: string,
@@ -293,6 +296,180 @@ export async function updateNavigationLocation(
 
       remainingDurationSeconds,
     });
+
+    // Automatically recalculate the route after
+// sustained deviation has been detected.
+if (deviation.requiresRecalculation) {
+
+  try {
+
+    const recalculation =
+      await recalculateNavigationRoute(
+        userId,
+        sessionId,
+        "AUTOMATIC"
+      );
+
+    if (recalculation.recalculated) {
+
+      return {
+        locationAccepted: true,
+
+        navigationStatus:
+          "ROUTE_RECALCULATED",
+
+        isOffRoute: null,
+
+        distanceFromRouteMeters: null,
+
+        effectiveDeviationMeters: null,
+
+        offRouteCount: 0,
+
+        requiresRecalculation: false,
+
+        progressPercentage: 0,
+
+        remainingDistanceMeters:
+          recalculation.remainingDistanceMeters,
+
+        remainingTravelDurationSeconds:
+          recalculation.remainingTravelDurationSeconds,
+
+        remainingStopDurationSeconds:
+          recalculation.remainingStopDurationSeconds,
+
+        remainingDurationSeconds:
+          recalculation.remainingDurationSeconds,
+
+        estimatedArrivalAt:
+          recalculation.estimatedArrivalAt,
+
+        deadlineAssessment:
+          recalculation.deadlineAssessment,
+
+        session:
+          recalculation.session,
+
+        recalculation,
+      };
+    }
+
+    // Refresh the session because the recalculation
+    // attempt may have changed its attempt timestamp.
+    const latestSession =
+      await navigationSessionRepository.findById(
+        sessionId,
+        userId
+      );
+
+    return {
+      locationAccepted: true,
+
+      navigationStatus:
+        latestSession?.status !==
+          NavigationSessionStatus.ACTIVE
+          ? "SESSION_STATE_CHANGED"
+          : "RECALCULATION_REQUIRED",
+
+      isOffRoute:
+        deviation.isOffRoute,
+
+      distanceFromRouteMeters:
+        Math.round(
+          routePosition.distanceFromRouteMeters
+        ),
+
+      effectiveDeviationMeters:
+        Math.round(
+          deviation.effectiveDeviationMeters
+        ),
+
+      offRouteCount:
+        latestSession?.offRouteCount ??
+        deviation.offRouteCount,
+
+      requiresRecalculation:
+        latestSession?.status ===
+          NavigationSessionStatus.ACTIVE &&
+        latestSession.offRouteCount >=
+          navigationConfig.consecutiveOffRouteCount,
+
+      progressPercentage:
+        Math.round(progressRatio * 10000) / 100,
+
+      remainingDistanceMeters:
+        latestSession?.remainingDistanceMeters ??
+        remainingDistanceMeters,
+
+      remainingTravelDurationSeconds,
+
+      remainingStopDurationSeconds,
+
+      remainingDurationSeconds:
+        latestSession?.remainingDurationSeconds ??
+        remainingDurationSeconds,
+
+      estimatedArrivalAt: new Date(
+        Date.now() +
+        (
+          latestSession?.remainingDurationSeconds ??
+          remainingDurationSeconds
+        ) * 1000
+      ).toISOString(),
+
+      session:
+        latestSession ?? updatedSession,
+
+      recalculation,
+    };
+
+  } catch (error) {
+
+    // The GPS update has already been committed.
+    // Do not report it as unsuccessful merely
+    // because recalculation could not proceed.
+    console.error(
+      "[Automatic Recalculation Error]",
+      {
+        sessionId,
+
+        errorType:
+          error instanceof Error
+            ? error.name
+            : "UnknownError",
+      }
+    );
+
+    const latestSession =
+      await navigationSessionRepository.findById(
+        sessionId,
+        userId
+      );
+
+    return {
+      locationAccepted: true,
+
+      navigationStatus:
+        "RECALCULATION_UNAVAILABLE",
+
+      requiresRecalculation:
+        latestSession?.status ===
+          NavigationSessionStatus.ACTIVE &&
+        latestSession.offRouteCount >=
+          navigationConfig.consecutiveOffRouteCount,
+
+      session:
+        latestSession ?? updatedSession,
+
+      recalculation: {
+        recalculated: false,
+        status: "FAILED",
+        reason: "RECALCULATION_UNAVAILABLE",
+      },
+    };
+  }
+}
 
   // 12. Calculate the estimated arrival time.
   const estimatedArrivalAt = new Date(

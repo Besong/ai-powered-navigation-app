@@ -49,4 +49,14 @@ export const navigationConfig = {
     "NAVIGATION_MAX_LOCATION_GAP_SECONDS",
     20
   ),
+
+  recalculationCooldownSeconds: readPositiveInteger(
+  "NAVIGATION_RECALCULATION_COOLDOWN_SECONDS",
+  30
+),
+
+recalculationMaxGpsAgeSeconds: readPositiveInteger(
+  "NAVIGATION_RECALCULATION_MAX_GPS_AGE_SECONDS",
+  30
+),
 };

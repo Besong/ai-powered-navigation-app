@@ -155,3 +155,36 @@ export const tripConfirmationRateLimiter =
       });
     },
   });
+
+  export const routeRecalculationRateLimiter =
+  rateLimit({
+    windowMs: 60 * 1000,
+
+    limit: readPositiveInteger(
+      "NAVIGATION_RECALCULATION_RATE_LIMIT",
+      5
+    ),
+
+    standardHeaders: "draft-7",
+
+    legacyHeaders: false,
+
+    keyGenerator: (req) => {
+      return req.user?.id
+        ? `user:${req.user.id}`
+        : ipKeyGenerator(
+            req.ip ?? "unknown"
+          );
+    },
+
+    handler: (_req, res) => {
+      return res.status(429).json({
+        error: "Too many requests",
+
+        code: "RATE_LIMIT_EXCEEDED",
+
+        message:
+          "Too many route recalculation requests. Please try again later.",
+      });
+    },
+  });

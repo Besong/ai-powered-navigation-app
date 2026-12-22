@@ -243,9 +243,10 @@ model NavigationSession {
   remainingDistanceMeters  Int?
   remainingDurationSeconds Int?
 
-  currentAccuracyMeters   Float?
-  distanceFromRouteMeters Float?
-  routeProgressMeters     Float  @default(0)
+  lastRecalculationAttemptAt DateTime?
+  currentAccuracyMeters      Float?
+  distanceFromRouteMeters    Float?
+  routeProgressMeters        Float     @default(0)
 
   offRouteCount       Int       @default(0)
   recalculationCount  Int       @default(0)

@@ -22,6 +22,10 @@ import {
   processNavigationLocation,
 } from "../../controllers/navigation-location.controller.js";
 
+import {
+  recalculateRoute,
+} from "../../controllers/route-recalculation.controller.js";
+
 import { requireAuth } from "../../middleware/auth.middleware.js";
 import { validateBody } from "../../middleware/validation.middleware.js";
 import {
@@ -32,7 +36,8 @@ import { planTripRequestSchema } from "../../agent/trip-plan.schemas.js";
 
 import {
   aiPlanningRateLimiter,
-  tripConfirmationRateLimiter
+  tripConfirmationRateLimiter,
+  routeRecalculationRateLimiter
 } from "../../middleware/rate-limit.middleware.js";
 
 const router = Router();
@@ -46,6 +51,11 @@ router.post(
   processNavigationLocation
 );
 
+router.post(
+  "/sessions/:sessionId/recalculate",
+  routeRecalculationRateLimiter,
+  recalculateRoute
+);
 
 
 router.post(
