@@ -920,6 +920,8 @@ async function executeTripPlanning(
   return {
     ...result,
 
+    travelMode: intent.travelMode,
+
     ...(unverifiedPreferences.length > 0
       ? {
           unverifiedPreferences,

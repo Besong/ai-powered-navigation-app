@@ -23,6 +23,14 @@ enum TripStatus {
   CANCELLED
 }
 
+enum TravelMode {
+  DRIVE
+  WALK
+  BICYCLE
+  TRANSIT
+  TWO_WHEELER
+}
+
 enum WaypointType {
   START
   STOP
@@ -76,6 +84,7 @@ model Trip {
   id          String     @id @default(uuid())
   destination String
   status      TripStatus @default(PLANNED)
+  travelMode  TravelMode @default(DRIVE)
 
   arrivalDeadline DateTime?
   startedAt       DateTime?
@@ -111,8 +120,9 @@ model Waypoint {
   latitude  Float
   longitude Float
 
-  sequence Int
-  notes    String?
+  sequence                 Int
+  notes                    String?
+  estimatedDurationMinutes Int     @default(0)
 
   createdAt DateTime @default(now())
 

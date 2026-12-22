@@ -14,14 +14,43 @@ import {
 import {
   IntentPolicyError,
 } from "../security/intent-policy.js";
+
+import {
+  createPendingTripPlan,
+  isConfirmableTripPlan,
+  TripConfirmationError,
+} from "../services/pending-trip-plan.service.js";
+
+import {
+  confirmTrip,
+} from "../services/trip-confirmation.service.js";
+
+import type {
+  ConfirmTripRequest,
+} from "../agent/trip-confirmation.schemas.js";
+
+
 export async function createNavigationPlan(
   req: Request,
   res: Response
 ) {
   const startedAt = performance.now();
 
+  const userId = req.user?.id;
+
+  if (!userId) {
+    return res.status(401).json({
+      error: "Unauthorized",
+      message: "A valid authenticated user is required.",
+    });
+  }
+
   try {
     const result = await planTrip(req.body);
+
+    const confirmation = isConfirmableTripPlan(result)
+    ? createPendingTripPlan(userId, result)
+    : null;
 
     console.log("[Navigation Planning Completed]", {
       status: result.status,
@@ -33,10 +62,25 @@ export async function createNavigationPlan(
     return res.status(200).json({
       message:
         "Trip-planning request processed successfully.",
-      data: result,
+      data: {
+        ...result,
+        ...(confirmation ?? {
+        requiresConfirmation: false,
+      }),
+
+      }
+
     });
 
   } catch (error) {
+
+    if (error instanceof TripConfirmationError) {
+      return res.status(error.statusCode).json({
+        error: "Trip planning unavailable",
+        code: error.code,
+        message: error.message,
+      });
+    }
 
     if (error instanceof IntentPolicyError) {
 
@@ -131,6 +175,83 @@ export async function createNavigationPlan(
           computeRoute: "/api/routes/compute",
         },
       },
+    });
+  }
+}
+
+export async function confirmNavigationPlan(
+  req: Request,
+  res: Response
+) {
+
+  const userId = req.user?.id;
+
+  if (!userId) {
+    return res.status(401).json({
+      error: "Unauthorized",
+      message:
+        "A valid authenticated user is required.",
+    });
+  }
+
+  try {
+
+    const {
+      planId,
+      confirmed,
+    } = req.body as ConfirmTripRequest;
+
+    // Defensive confirmation check.
+    if (confirmed !== true) {
+      return res.status(400).json({
+        error: "Confirmation required",
+        code: "EXPLICIT_CONFIRMATION_REQUIRED",
+        message:
+          "You must explicitly confirm the proposed trip.",
+      });
+    }
+
+    const trip = await confirmTrip(
+      userId,
+      planId
+    );
+
+    return res.status(201).json({
+      message:
+        "Trip confirmed and saved successfully.",
+
+      data: trip,
+    });
+
+  } catch (error) {
+
+    if (error instanceof TripConfirmationError) {
+
+      console.warn("[Trip Confirmation Rejected]", {
+        code: error.code,
+      });
+
+      return res.status(error.statusCode).json({
+        error: "Trip confirmation rejected",
+        code: error.code,
+        message: error.message,
+      });
+    }
+
+    console.error("[Trip Confirmation Failed]", {
+      errorType:
+        error instanceof Error
+          ? error.name
+          : "UnknownError",
+    });
+
+    return res.status(500).json({
+      error: "Trip confirmation failed",
+
+      code: "TRIP_PERSISTENCE_FAILED",
+
+      message:
+        "The trip could not be saved. Please try again.",
     });
   }
 }
