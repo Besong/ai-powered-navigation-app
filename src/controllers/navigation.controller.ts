@@ -11,6 +11,9 @@ import {
   PlanningTimeoutError,
 } from "../utils/planning-timeout.js";
 
+import {
+  IntentPolicyError,
+} from "../security/intent-policy.js";
 export async function createNavigationPlan(
   req: Request,
   res: Response
@@ -34,6 +37,36 @@ export async function createNavigationPlan(
     });
 
   } catch (error) {
+
+    if (error instanceof IntentPolicyError) {
+
+      console.warn("[Intent Policy Violation]", {
+        code: error.code,
+      });
+
+      return res.status(502).json({
+        error: "Trip planning failed",
+
+        code: "INTENT_POLICY_VIOLATION",
+
+        message:
+          "The generated trip plan did not match the requested navigation requirements.",
+
+        fallback: {
+          available: true,
+          mode: "MANUAL_NAVIGATION",
+          requiresDestinationInput: true,
+          requiresOriginInput:
+            !req.body.currentLocation,
+
+          endpoints: {
+            geocode: "/api/places/geocode",
+            computeRoute: "/api/routes/compute",
+          },
+        },
+      });
+    }
+
     const message =
       error instanceof Error
         ? error.message

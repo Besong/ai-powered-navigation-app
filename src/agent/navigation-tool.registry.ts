@@ -11,6 +11,16 @@ import {
   ensurePlanningActive,
 } from "../utils/planning-timeout.js";
 
+import type {
+  TripIntent,
+} from "./trip-intent.schemas.js";
+
+import {
+  assertStopCategoryAllowed,
+  assertRouteStopCount,
+  assertTravelModeAllowed,
+} from "../security/intent-policy.js";
+
 
 const geocodeArgumentsSchema = z.object({
   address: z.string().trim().min(3).max(500),
@@ -36,6 +46,8 @@ export interface VerifiedPlace {
 }
 
 export interface NavigationToolContext {
+
+  intent: TripIntent;
   verifiedPlaces: Map<string, VerifiedPlace>;
   latestRoutes: Awaited<ReturnType<typeof computeRoute>>["routes"];
   latestRouteRequest: z.infer<typeof computeRouteSchema> | null;
@@ -44,14 +56,33 @@ export interface NavigationToolContext {
     latitude: number;
     longitude: number;
   };
+  geocodeCandidates: Map<string, VerifiedPlace[]>;
+  nearbyCandidates: Map<string, VerifiedPlace[]>;
+}
+
+export function createNearbySearchKey(
+  latitude: number,
+  longitude: number,
+  category: string
+): string {
+
+  return JSON.stringify([
+    latitude,
+    longitude,
+    category,
+  ]);
 }
 
 export function createNavigationToolContext(
-  currentLocation?: {
-    latitude: number;
-    longitude: number;
-  }
+  currentLocation:
+    | {
+        latitude: number;
+        longitude: number;
+      }
+    | undefined,
+  intent: TripIntent
 ): NavigationToolContext {
+
   const verifiedPlaces = new Map<string, VerifiedPlace>();
 
   if (currentLocation) {
@@ -66,11 +97,15 @@ export function createNavigationToolContext(
   }
 
   return {
+    intent,
     verifiedPlaces,
     latestRoutes: [],
     latestRouteRequest: null,
     stopDurations: new Map(),
     currentLocation,
+    // Candidate tracking for optimized orchestration.
+    geocodeCandidates: new Map<string, VerifiedPlace[]>(),
+    nearbyCandidates: new Map<string, VerifiedPlace[]>(),
   };
 }
 
@@ -226,13 +261,20 @@ export async function executeNavigationTool(
   ensurePlanningActive(signal);
 
   switch (name) {
+
     case "geocode_place": {
+
       const args = geocodeArgumentsSchema.parse(rawArguments);
 
-      const candidates = await geocodeAddress(args.address, signal);
-      ensurePlanningActive(signal)
+      const candidates = await geocodeAddress(
+        args.address,
+        signal
+      );
+
+      ensurePlanningActive(signal);
 
       const verified = candidates.map((candidate) => {
+
         const place: VerifiedPlace = {
           placeId: candidate.placeId,
           name: candidate.formattedAddress,
@@ -247,20 +289,39 @@ export async function executeNavigationTool(
         return place;
       });
 
+      // NEW: Store verified candidates by their search address.
+
+      ensurePlanningActive(signal);
+
+      context.geocodeCandidates.set(
+        args.address,
+        verified
+      );
+
       return {
         source: "GOOGLE_GEOCODING",
         candidates: verified,
       };
-    }
+  }
 
     case "search_nearby_places": {
+
       const args = nearbyPlaceSchema.parse(rawArguments);
 
-      const result = await findNearbyPlaces(args, signal);
+      assertStopCategoryAllowed(
+        context.intent,
+        args.category
+      );
 
-      ensurePlanningActive(signal)
+      const result = await findNearbyPlaces(
+        args,
+        signal
+      );
+
+      ensurePlanningActive(signal);
 
       const verified = result.places.map((place) => {
+
         const candidate: VerifiedPlace = {
           placeId: place.placeId,
           name: place.name,
@@ -270,10 +331,30 @@ export async function executeNavigationTool(
           category: args.category,
         };
 
-        context.verifiedPlaces.set(candidate.placeId, candidate);
+        context.verifiedPlaces.set(
+          candidate.placeId,
+          candidate
+        );
 
         return candidate;
       });
+
+      // NEW: Generate a key for this specific nearby search.
+
+      ensurePlanningActive(signal);
+
+      const searchKey = createNearbySearchKey(
+        args.latitude,
+        args.longitude,
+        args.category
+      );
+
+      // NEW: Associate verified candidates with the search.
+
+      context.nearbyCandidates.set(
+        searchKey,
+        verified
+      );
 
       return {
         source: "GOOGLE_PLACES",
@@ -281,10 +362,16 @@ export async function executeNavigationTool(
         resultCount: verified.length,
         places: verified,
       };
-    }
+ }
 
     case "estimate_stop_duration": {
+
       const args = stopDurationArgumentsSchema.parse(rawArguments);
+
+      assertStopCategoryAllowed(
+        context.intent,
+        args.category
+      );
 
       const place = context.verifiedPlaces.get(args.placeId);
 
@@ -320,6 +407,15 @@ export async function executeNavigationTool(
     case "compute_route": {
       const args = computeRouteSchema.parse(rawArguments);
 
+      assertRouteStopCount(
+        context.intent,
+        args.intermediates.length
+      );
+
+      assertTravelModeAllowed(
+        context.intent,
+        args.travelMode
+      );
       const routeCoordinates = [
         args.origin,
         ...args.intermediates,
