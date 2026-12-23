@@ -24,6 +24,13 @@ interface TripPlanningPanelProps {
   onManualOriginChange: (value: string) => void;
 
   onPlanTrip: () => void;
+
+  isPlanning: boolean;
+  planningStatus: string;
+
+  arrivalDeadline: string;
+  onArrivalDeadlineChange: (value: string) => void;
+
 }
 
 const exampleRequests = [
@@ -42,12 +49,17 @@ export default function TripPlanningPanel({
   manualOrigin,
   onManualOriginChange,
   onPlanTrip,
+  isPlanning,
+  planningStatus,
+  arrivalDeadline,
+  onArrivalDeadlineChange,
 }: TripPlanningPanelProps) {
   const isLocating = locationStatus === "LOADING";
 
   const canPlan =
-    request.trim().length >= 5 &&
-    Boolean(location || manualOrigin.trim());
+  request.trim().length >= 5 &&
+  request.trim().length <= 4000 &&
+  !isPlanning;
 
   return (
     <aside className="w-full bg-white
@@ -106,7 +118,7 @@ export default function TripPlanningPanel({
         ) : (
           <button
             onClick={onRequestLocation}
-            disabled={isLocating}
+            disabled={isLocating || isPlanning}
             className="w-full rounded-xl border
                        border-blue-200 bg-blue-50
                        px-4 py-3 text-sm font-medium
@@ -154,6 +166,7 @@ export default function TripPlanningPanel({
         <input
           id="manual-origin"
           value={manualOrigin}
+          disabled={isPlanning}
           onChange={(event) =>
             onManualOriginChange(event.target.value)
           }
@@ -187,6 +200,7 @@ export default function TripPlanningPanel({
 
         <textarea
           id="trip-request"
+          disabled={isPlanning}
           rows={5}
           maxLength={4000}
           value={request}
@@ -207,6 +221,33 @@ export default function TripPlanningPanel({
           {request.length}/4000
         </p>
 
+        <div className="mt-4">
+
+        <label
+          htmlFor="arrival-deadline"
+          className="mb-2 block text-xs
+                    font-medium text-slate-600"
+        >
+          Arrive before (optional)
+        </label>
+
+        <input
+          id="arrival-deadline"
+          type="datetime-local"
+          value={arrivalDeadline}
+          disabled={isPlanning}
+          onChange={(event) =>
+            onArrivalDeadlineChange(
+              event.target.value
+            )
+          }
+          className="w-full rounded-lg border
+                    border-slate-300 px-3 py-2.5
+                    text-sm outline-none
+                    focus:border-blue-500"
+        />
+
+      </div>
         <button
           onClick={onPlanTrip}
           disabled={!canPlan}
@@ -217,8 +258,20 @@ export default function TripPlanningPanel({
                      gap-2 hover:bg-blue-700
                      disabled:opacity-40"
         >
-          <Sparkles size={18} />
-          Plan trip with AI
+          {isPlanning ? (
+        <LoaderCircle
+          size={18}
+          className="animate-spin"
+        />
+      ) : (
+        <Sparkles size={18} />
+      )}
+
+      {planningStatus === "RESOLVING_ORIGIN"
+        ? "Resolving starting location..."
+        : isPlanning
+          ? "Planning your journey..."
+          : "Plan trip with AI"}
         </button>
 
       </section>
@@ -238,6 +291,7 @@ export default function TripPlanningPanel({
           {exampleRequests.map((example) => (
             <button
               key={example}
+              disabled={isPlanning}
               onClick={() =>
                 onRequestChange(example)
               }

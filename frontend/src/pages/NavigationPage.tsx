@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AlertCircle } from "lucide-react";
 
 import AppHeader from
   "../components/common/AppHeader";
@@ -9,8 +10,17 @@ import NavigationMap from
 import TripPlanningPanel from
   "../components/planning/TripPlanningPanel";
 
+import TripPreview from
+  "../components/planning/TripPreview";
+
+import ClarificationPanel from
+  "../components/planning/ClarificationPanel";
+
 import { useGeolocation } from
   "../hooks/useGeolocation";
+
+import { useTripPlanning } from
+  "../hooks/useTripPlanning";
 
 export default function NavigationPage() {
   const [request, setRequest] = useState("");
@@ -18,28 +28,118 @@ export default function NavigationPage() {
   const [manualOrigin, setManualOrigin] =
     useState("");
 
-  const [notice, setNotice] = useState("");
+  const [arrivalDeadline, setArrivalDeadline] =
+    useState("");
+
+  const [validationError, setValidationError] =
+    useState<string | null>(null);
 
   const {
     location,
-    status,
-    error,
+    status: locationStatus,
+    error: locationError,
     requestLocation,
   } = useGeolocation();
 
-  function handlePlanTrip() {
-    if (request.trim().length < 5) {
+  const {
+    status: planningStatus,
+    plan,
+    clarification,
+    error: planningError,
+    isLoading,
+    submitPlan,
+    clearPlan,
+  } = useTripPlanning();
+
+  async function handlePlanTrip(
+    requestOverride?: string
+  ) {
+    setValidationError(null);
+
+    const finalRequest =
+      requestOverride ?? request;
+
+    if (
+      finalRequest.trim().length < 5 ||
+      finalRequest.trim().length > 4000
+    ) {
+      setValidationError(
+        "Enter a trip request between 5 and 4000 characters."
+      );
       return;
     }
 
-    if (!location && !manualOrigin.trim()) {
-      return;
+    let deadlineISO: string | undefined;
+
+    if (arrivalDeadline) {
+      const deadline = new Date(arrivalDeadline);
+
+      if (
+        Number.isNaN(deadline.getTime()) ||
+        deadline.getTime() <= Date.now()
+      ) {
+        setValidationError(
+          "Arrival deadline must be in the future."
+        );
+        return;
+      }
+
+      deadlineISO = deadline.toISOString();
     }
 
-    setNotice(
-      "Trip input validated. AI planning will be connected in Milestone 8.3."
-    );
+    await submitPlan({
+      request: finalRequest,
+      location,
+      manualOrigin,
+      arrivalDeadline: deadlineISO,
+    });
   }
+
+  function handleClarification(answer: string) {
+    if (!clarification || isLoading) {
+      return;
+    }
+
+    const updatedRequest =
+      `${request}\n\n` +
+      `Clarification question: ` +
+      `${clarification.clarificationQuestion}\n` +
+      `Answer: ${answer}`;
+
+    setRequest(updatedRequest);
+
+    void handlePlanTrip(updatedRequest);
+  }
+
+  function handleRequestChange(value: string) {
+    setRequest(value);
+    setValidationError(null);
+    clearPlan();
+  }
+
+  function handleOriginChange(value: string) {
+    setManualOrigin(value);
+    setValidationError(null);
+    clearPlan();
+  }
+
+  function handleDeadlineChange(value: string) {
+    setArrivalDeadline(value);
+    setValidationError(null);
+    clearPlan();
+  }
+
+  function handleRequestLocation() {
+    if (isLoading) {
+      return;
+    }
+
+    clearPlan();
+    requestLocation();
+  }
+
+  const error =
+    validationError ?? planningError;
 
   return (
     <div className="min-h-dvh md:h-dvh
@@ -57,34 +157,72 @@ export default function NavigationPage() {
                         md:border-r
                         border-slate-200">
 
-          {notice && (
+          <TripPlanningPanel
+            request={request}
+            onRequestChange={
+              handleRequestChange
+            }
+
+            location={location}
+            locationStatus={locationStatus}
+            locationError={locationError}
+            onRequestLocation={
+              handleRequestLocation
+            }
+
+            manualOrigin={manualOrigin}
+            onManualOriginChange={
+              handleOriginChange
+            }
+
+            arrivalDeadline={arrivalDeadline}
+            onArrivalDeadlineChange={
+              handleDeadlineChange
+            }
+
+            isPlanning={isLoading}
+            planningStatus={planningStatus}
+
+            onPlanTrip={() =>
+              void handlePlanTrip()
+            }
+          />
+
+          {error && (
             <div
-              role="status"
-              className="mx-5 mt-4 rounded-lg
-                         bg-blue-50 p-3 text-xs
-                         text-blue-700"
+              role="alert"
+              className="mx-5 mb-5 flex
+                         items-start gap-2
+                         rounded-xl border
+                         border-red-200
+                         bg-red-50 p-3
+                         text-sm text-red-700"
             >
-              {notice}
+              <AlertCircle
+                size={18}
+                className="shrink-0"
+              />
+
+              <p>{error}</p>
             </div>
           )}
 
-          <TripPlanningPanel
-            request={request}
-            onRequestChange={(value) => {
-              setRequest(value);
-              setNotice("");
-            }}
-            location={location}
-            locationStatus={status}
-            locationError={error}
-            onRequestLocation={requestLocation}
-            manualOrigin={manualOrigin}
-            onManualOriginChange={(value) => {
-              setManualOrigin(value);
-              setNotice("");
-            }}
-            onPlanTrip={handlePlanTrip}
-          />
+          {clarification && (
+            <ClarificationPanel
+              key={
+                clarification.clarificationQuestion
+              }
+              question={
+                clarification.clarificationQuestion
+              }
+              onAnswer={handleClarification}
+              isLoading={isLoading}
+            />
+          )}
+
+          {plan && (
+            <TripPreview plan={plan} />
+          )}
 
         </div>
 
@@ -95,7 +233,10 @@ export default function NavigationPage() {
 
           <NavigationMap
             location={location}
-            onRequestLocation={requestLocation}
+            onRequestLocation={
+              handleRequestLocation
+            }
+            plan={plan}
           />
 
         </div>
