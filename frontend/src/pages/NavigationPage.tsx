@@ -21,6 +21,12 @@ import { useTripPlanning } from "../hooks/useTripPlanning";
 
 import { useTripConfirmation } from "../hooks/useTripConfirmation";
 
+import { useNavigationSession } from "../hooks/useNavigationSession";
+
+import { NavigationSessionPanel } from "../components/navigation/NavigationSessionPanel";
+
+import type { NavigationSession } from "../types/navigation.types";
+
 import {
   startNavigationSession,
 } from "../api/navigation-session.api";
@@ -68,6 +74,38 @@ function extractStartedSessionId(
   return candidate.id;
 }
 
+function extractStartedSession(
+  response: unknown
+): NavigationSession {
+  if (
+    typeof response !== "object" ||
+    response === null
+  ) {
+    throw new Error(
+      "Invalid navigation session response."
+    );
+  }
+
+  const session =
+    "data" in response
+      ? response.data
+      : response;
+
+  if (
+    typeof session !== "object" ||
+    session === null ||
+    !("id" in session) ||
+    typeof session.id !== "string" ||
+    !("status" in session) ||
+    session.status !== "ACTIVE"
+  ) {
+    throw new Error(
+      "Invalid active navigation session."
+    );
+  }
+
+  return session as NavigationSession;
+}
 
 // ======================================================
 // Navigation page
@@ -149,7 +187,6 @@ export default function NavigationPage() {
     clearConfirmation,
   } = useTripConfirmation();
 
-
   // ----------------------------------------------------
   // Derived lifecycle state
   // ----------------------------------------------------
@@ -162,6 +199,9 @@ export default function NavigationPage() {
     isStarting ||
     confirmedTrip !== null ||
     navigationStarted;
+
+  
+  const navigation = useNavigationSession<NavigationSession>();
 
   function isInteractionBlocked() {
     return (
@@ -365,48 +405,60 @@ export default function NavigationPage() {
   // ----------------------------------------------------
 
   async function handleStartNavigation() {
-    if (
-      !confirmedTrip ||
-      isConfirming ||
-      confirmationInFlight.current ||
-      isLoading ||
-      isStarting ||
-      startInFlight.current ||
-      navigationStarted
-    ) {
-      return;
-    }
-
-    startInFlight.current = true;
-
-    setIsStarting(true);
-    setStartError(null);
-
-    try {
-      const response = await startNavigationSession(
-        confirmedTrip.id
-      );
-
-      const sessionId = extractStartedSessionId(
-        response,
-        confirmedTrip.id
-      );
-
-      setNavigationSessionId(sessionId);
-
-    } catch (error: unknown) {
-      setStartError(
-        getApiErrorMessage(
-          error,
-          "Unable to start navigation. Please try again."
-        )
-      );
-
-    } finally {
-      startInFlight.current = false;
-      setIsStarting(false);
-    }
+  if (
+    !confirmedTrip ||
+    isConfirming ||
+    confirmationInFlight.current ||
+    isLoading ||
+    isStarting ||
+    startInFlight.current ||
+    navigationStarted
+  ) {
+    return;
   }
+
+  startInFlight.current = true;
+
+  setIsStarting(true);
+  setStartError(null);
+
+  try {
+    const response = await startNavigationSession(
+      confirmedTrip.id
+    );
+
+    console.log("Start navigation response:", response);
+
+    const sessionId = extractStartedSessionId(
+      response,
+      confirmedTrip.id
+    );
+
+    const session = extractStartedSession(response);
+
+    if (session.id !== sessionId) {
+      throw new Error(
+        "Navigation session ID mismatch."
+      );
+    }
+
+    navigation.initializeSession(session);
+
+    setNavigationSessionId(sessionId);
+
+  } catch (error: unknown) {
+    setStartError(
+      getApiErrorMessage(
+        error,
+        "Unable to start navigation. Please try again."
+      )
+    );
+
+  } finally {
+    startInFlight.current = false;
+    setIsStarting(false);
+  }
+}
 
 
   // ----------------------------------------------------
@@ -567,6 +619,18 @@ export default function NavigationPage() {
                   }}
                 />
               }
+            />
+          )}
+
+          {navigation.session && (
+            <NavigationSessionPanel
+              session={navigation.session}
+              action={navigation.action}
+              error={navigation.error}
+              onPause={navigation.pauseSession}
+              onResume={navigation.resumeSession}
+              onCancel={navigation.cancelSession}
+              onRefresh={navigation.refreshSession}
             />
           )}
 
