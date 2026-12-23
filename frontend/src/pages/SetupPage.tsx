@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import { Link } from "react-router-dom";
 
 import {
   Navigation,
@@ -76,7 +77,14 @@ export default function SetupPage() {
                      justify-center p-6">
 
       <section className="w-full max-w-xl">
-
+        <Link
+            to="/"
+            className="mb-6 inline-flex items-center
+                      gap-2 text-sm text-blue-400
+                      hover:text-blue-300"
+          >
+            ← Back to navigation
+        </Link>
         <div className="flex items-center gap-3 mb-8">
           <div className="rounded-xl bg-blue-600 p-3">
             <Navigation size={28} />
