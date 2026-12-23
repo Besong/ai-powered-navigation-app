@@ -1,6 +1,11 @@
 import { apiClient } from "./api-client";
 
 import type {
+  ConfirmTripRequest,
+  Trip,
+} from "../types/navigation.types";
+
+import type {
   ApiResponse,
 } from "../types/api.types";
 
@@ -9,6 +14,64 @@ import type {
   TripPlanningResponse,
 } from "../types/planning.types";
 
+
+function isRecord(
+  value: unknown
+): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
+function parseConfirmedTrip(
+  value: unknown,
+  expectedPlanId: string
+): Trip {
+  const candidate =
+    isRecord(value) && isRecord(value.trip)
+      ? value.trip
+      : value;
+
+  if (
+    !isRecord(candidate) ||
+    typeof candidate.id !== "string" ||
+    candidate.id !== expectedPlanId ||
+    typeof candidate.destination !== "string" ||
+    candidate.status !== "PLANNED" ||
+    typeof candidate.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(candidate.createdAt)) ||
+    typeof candidate.travelMode !== "string" ||
+    ![
+      "DRIVE",
+      "WALK",
+      "BICYCLE",
+      "TRANSIT",
+      "TWO_WHEELER",
+    ].includes(candidate.travelMode) ||
+    !(
+      candidate.arrivalDeadline === null ||
+      (
+        typeof candidate.arrivalDeadline === "string" &&
+        Number.isFinite(Date.parse(candidate.arrivalDeadline))
+      )
+    )
+  ) {
+    throw new Error(
+      "The confirmation service returned an invalid trip."
+    );
+  }
+
+  return {
+    id: candidate.id,
+    destination: candidate.destination,
+    status: candidate.status,
+    createdAt: candidate.createdAt,
+    travelMode: candidate.travelMode as Trip["travelMode"],
+    arrivalDeadline: candidate.arrivalDeadline,
+  };
+}
 export async function planNavigationTrip(
   request: TripPlanningRequest
 ): Promise<TripPlanningResponse> {
@@ -69,4 +132,23 @@ export async function planNavigationTrip(
   }
 
   return data;
+}
+
+export async function confirmNavigationTrip(
+  planId: string
+): Promise<Trip> {
+  const payload: ConfirmTripRequest = {
+    planId,
+    confirmed: true,
+  };
+
+  const response = await apiClient.post<ApiResponse<unknown>>(
+    "/navigation/confirm",
+    payload
+  );
+
+  return parseConfirmedTrip(
+    response.data.data,
+    planId
+  );
 }

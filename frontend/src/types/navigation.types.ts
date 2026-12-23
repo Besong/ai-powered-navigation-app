@@ -86,3 +86,27 @@ export interface NavigationSession {
 
   trip?: Trip;
 }
+
+export interface ConfirmTripRequest {
+  planId: string;
+  confirmed: true;
+}
+
+export interface NavigationSessionActionState {
+  isLoading: boolean;
+  error: string | null;
+}
+
+export type NavigationSessionAction =
+  | "START"
+  | "PAUSE"
+  | "RESUME"
+  | "CANCEL"
+  | "RECOVER";
+
+export type TripConfirmationStatus =
+  | "IDLE"
+  | "CONFIRMING"
+  | "CONFIRMED"
+  | "EXPIRED"
+  | "ERROR";

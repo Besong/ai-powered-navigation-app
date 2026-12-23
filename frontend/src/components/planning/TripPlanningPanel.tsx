@@ -31,6 +31,8 @@ interface TripPlanningPanelProps {
   arrivalDeadline: string;
   onArrivalDeadlineChange: (value: string) => void;
 
+  isInteractionLocked?: boolean;
+
 }
 
 const exampleRequests = [
@@ -53,13 +55,18 @@ export default function TripPlanningPanel({
   planningStatus,
   arrivalDeadline,
   onArrivalDeadlineChange,
+  isInteractionLocked = false
 }: TripPlanningPanelProps) {
+
   const isLocating = locationStatus === "LOADING";
 
+  const isFormLocked =
+  isPlanning || isInteractionLocked;
+
   const canPlan =
-  request.trim().length >= 5 &&
-  request.trim().length <= 4000 &&
-  !isPlanning;
+    request.trim().length >= 5 &&
+    request.trim().length <= 4000 &&
+    !isFormLocked;
 
   return (
     <aside className="w-full bg-white
@@ -118,7 +125,7 @@ export default function TripPlanningPanel({
         ) : (
           <button
             onClick={onRequestLocation}
-            disabled={isLocating || isPlanning}
+            disabled={isLocating || isFormLocked}
             className="w-full rounded-xl border
                        border-blue-200 bg-blue-50
                        px-4 py-3 text-sm font-medium
@@ -166,7 +173,7 @@ export default function TripPlanningPanel({
         <input
           id="manual-origin"
           value={manualOrigin}
-          disabled={isPlanning}
+          disabled={isFormLocked}
           onChange={(event) =>
             onManualOriginChange(event.target.value)
           }
@@ -200,7 +207,7 @@ export default function TripPlanningPanel({
 
         <textarea
           id="trip-request"
-          disabled={isPlanning}
+          disabled={isFormLocked}
           rows={5}
           maxLength={4000}
           value={request}
@@ -235,7 +242,7 @@ export default function TripPlanningPanel({
           id="arrival-deadline"
           type="datetime-local"
           value={arrivalDeadline}
-          disabled={isPlanning}
+          disabled={isFormLocked}
           onChange={(event) =>
             onArrivalDeadlineChange(
               event.target.value
@@ -248,6 +255,12 @@ export default function TripPlanningPanel({
         />
 
       </div>
+      {isInteractionLocked && (
+        <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-700">
+          Your current itinerary is being confirmed or has
+          already been confirmed.
+        </p>
+      )}
         <button
           onClick={onPlanTrip}
           disabled={!canPlan}

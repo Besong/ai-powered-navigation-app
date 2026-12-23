@@ -9,6 +9,8 @@ import {
   Route,
 } from "lucide-react";
 
+import type { ReactNode } from "react";
+
 import type {
   ProposedTripPlan,
 } from "../../types/planning.types";
@@ -21,12 +23,12 @@ import {
 
 interface TripPreviewProps {
   plan: ProposedTripPlan;
-  onConfirm?: () => void;
+  actions?: ReactNode;
 }
 
 export default function TripPreview({
   plan,
-  onConfirm,
+  actions,
 }: TripPreviewProps) {
 
   const selectedRoute = plan.route;
@@ -292,25 +294,7 @@ export default function TripPreview({
 
       </div>
 
-      <button
-        onClick={onConfirm}
-        disabled={!onConfirm || !plan.planId}
-        className="mt-5 w-full rounded-xl
-                   bg-green-600 px-4 py-3
-                   text-sm font-semibold text-white
-                   hover:bg-green-700
-                   disabled:opacity-50"
-      >
-        Confirm trip
-      </button>
-
-      {!onConfirm && (
-        <p className="mt-2 text-center
-                      text-xs text-slate-500">
-          Trip confirmation will be enabled
-          in Milestone 8.4.
-        </p>
-      )}
+      {actions}
 
     </section>
   );
