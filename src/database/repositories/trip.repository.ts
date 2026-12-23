@@ -2,6 +2,7 @@ import { prisma } from "../prisma.js";
 import {
   TripStatus,
   WaypointType,
+  NavigationSessionStatus
 } from "../../../generated/prisma/client.js";
 
 import type {
@@ -25,27 +26,78 @@ export const tripRepository = {
 
   // Retrieve all trips belonging to a user
   findAllByUser: (userId: string) => {
-    return prisma.trip.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" }
-    });
-  },
+  return prisma.trip.findMany({
+    where: { userId },
 
-  // Retrieve one trip, including its waypoints and routes
-  findById: (tripId: string, userId: string) => {
-    return prisma.trip.findFirst({
-      where: {
-        id: tripId,
-        userId
-      },
-      include: {
-        waypoints: {
-          orderBy: { sequence: "asc" }
+    orderBy: {
+      createdAt: "desc"
+    },
+
+    include: {
+      waypoints: {
+        orderBy: {
+          sequence: "asc"
         },
-        routes: true
+
+        select: {
+          id: true,
+          type: true,
+          name: true,
+          address: true,
+          sequence: true
+        }
+      },
+
+      routes: {
+        where: {
+          isSelected: true
+        },
+
+        select: {
+          id: true,
+          distanceMeters: true,
+          durationSeconds: true,
+          trafficDurationSeconds: true,
+          isSelected: true
+        }
+      },
+
+      navigationSession: {
+        select: {
+          id: true,
+          status: true
+        }
       }
-    });
-  },
+    }
+  });
+},
+
+  // Retrieve one trip, including its waypoints and routes, and navigation sessions
+  findById: (tripId: string, userId: string) => {
+  return prisma.trip.findFirst({
+    where: {
+      id: tripId,
+      userId
+    },
+
+    include: {
+      waypoints: {
+        orderBy: {
+          sequence: "asc"
+        }
+      },
+
+      routes: true,
+
+      navigationSession: {
+        select: {
+          id: true,
+          status: true
+        }
+      }
+    }
+  });
+},
 
   // Update trip status
   updateStatus: (
@@ -72,13 +124,37 @@ export const tripRepository = {
 
   // Delete a trip belonging to a user
   delete: (tripId: string, userId: string) => {
-    return prisma.trip.deleteMany({
-      where: {
-        id: tripId,
-        userId
-      }
-    });
-  },
+  return prisma.trip.deleteMany({
+    where: {
+      id: tripId,
+      userId,
+
+      status: {
+        not: TripStatus.ACTIVE
+      },
+
+      OR: [
+        {
+          navigationSession: {
+            is: null
+          }
+        },
+        {
+          navigationSession: {
+            is: {
+              status: {
+                notIn: [
+                  NavigationSessionStatus.ACTIVE,
+                  NavigationSessionStatus.PAUSED
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  });
+},
 
   createConfirmedTrip: async (
   planId: string,

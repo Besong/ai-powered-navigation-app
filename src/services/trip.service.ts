@@ -63,12 +63,29 @@ export const tripService = {
 
   // Delete a trip
   deleteTrip: async (tripId: string, userId: string) => {
-    const result = await tripRepository.delete(tripId, userId);
+  const result = await tripRepository.delete(
+    tripId,
+    userId
+  );
 
-    if (result.count === 0) {
+  if (result.count === 0) {
+    const trip = await tripRepository.findById(
+      tripId,
+      userId
+    );
+
+    if (!trip) {
       throw new Error("Trip not found");
     }
 
-    return { message: "Trip deleted successfully" };
+    throw new Error(
+      "Cannot delete a trip while navigation is active or paused. " +
+      "Cancel or complete navigation before deleting the trip."
+    );
   }
+
+  return {
+    message: "Trip deleted successfully"
+  };
+}
 };
