@@ -391,12 +391,14 @@ sequenceDiagram
 
 ### Acceptance Scenarios
 
-The following two acceptance scenarios were selected to demonstrate the application's AI clarification workflow and failure recovery capabilities.
+The following acceptance scenarios demonstrate the application's AI clarification, constraint reasoning, failure recovery and security capabilities.
 
 | Selected scenario | Implementation and verification |
 | --- | --- |
-| Ambiguous request | The AI orchestrator identifies missing or ambiguous information and requests clarification before generating a trip plan. Missing-origin clarification has been successfully tested. The exact ambiguous mall request requires further verification. |
-| Provider/model outage | The application displays an error when trip planning fails, retains the user's request and allows the user to retry. Backend outage and recovery have been successfully tested. Isolated upstream model and routing-provider failures require further verification. |
+| Ambiguous request | The orchestrator requests clarification when required trip information is missing or ambiguous. Missing-origin clarification has been successfully tested. |
+| Constraint conflict | The orchestrator calculates travel time, estimated stop durations and arrival deadline feasibility. Feasible and infeasible deadline assessments have been successfully tested. |
+| Provider/model outage | The application displays planning errors, retains the user's request and allows retry. Backend outage and recovery have been tested. Isolated upstream provider failures require further verification. |
+| Untrusted place content | Structured schemas, tool allow-lists, argument validation and backend-controlled execution restrict the model's authority. Adversarial testing with malicious place content has not yet been completed. |
 
 
 ### Testing
